@@ -1,0 +1,12 @@
+# Dependencias del panel para Streamlit Community Cloud (dueño: Juan M).
+# El bot usa el requirements.txt de la raíz (Gaby).
+streamlit>=1.40
+folium>=0.17
+streamlit-folium>=0.22
+pandas>=2.2
+supabase>=2.20
+python-dotenv>=1.0
+# Para la función real write_alert_text() de Gaby (vision/gemini_client.py):
+google-genai>=1.0
+pydantic>=2.11
+PyYAML>=6.0

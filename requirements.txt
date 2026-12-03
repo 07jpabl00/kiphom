@@ -1,0 +1,10 @@
+# KIPHOM — dependencias del bot (Render) y de las pruebas. Integra: Gaby.
+# El panel de Streamlit usa panel/requirements.txt (Juan M).
+python-telegram-bot>=20.7,<23
+aiohttp>=3.9
+python-dotenv>=1.0
+pydantic>=2.11
+PyYAML>=6.0
+google-genai>=1.0
+supabase>=2.20
+pytest>=8.0

@@ -75,31 +75,6 @@ def format_date(created_at: str | None) -> str:
     return dt.astimezone(LIMA_TZ).strftime("%d/%m/%Y %H:%M")
 
 
-ALERT_STATUS_LABELS = {
-    "pending": "⏳ Pendiente",
-    "validated": "✅ Validada",
-    "dismissed": "✖️ Descartada",
-}
-
-
-def point_names(reviews: list[dict]) -> dict[str, str]:
-    """{point_id: readable name} taken from the stored verdicts."""
-    names: dict[str, str] = {}
-    for r in reviews:
-        for v in r.get("verdicts") or []:
-            names.setdefault(v["point_id"], v.get("name", v["point_id"]))
-    return names
-
-
-def alert_evidence(alert: dict) -> str:
-    """Numbers that back the alert, as stored by the code (not by the AI)."""
-    ratio = alert["n_failed"] / alert["n_reviews"] if alert["n_reviews"] else 0
-    return (
-        f"Respaldada por {alert['n_reviews']} revisiones del sector: "
-        f"{alert['n_failed']} de {alert['n_reviews']} ({ratio:.0%}) con este punto en rojo."
-    )
-
-
 def reviews_table(reviews: list[dict], sectors: list[dict]) -> list[dict]:
     """Rows for the reviews table. Only non-personal fields are copied."""
     names = {s["id"]: s["name"] for s in sectors}
@@ -117,3 +92,63 @@ def reviews_table(reviews: list[dict], sectors: list[dict]) -> list[dict]:
             "Checklist": r.get("checklist_version", ""),
         })
     return rows
+
+
+# --------------------------------------------------------------------------- live feed
+LIVE_OVERALL = {
+    "green": "🟢 Todo bien",
+    "yellow": "🟡 Hay puntos por revisar",
+    "red": "🔴 Hay puntos por corregir",
+}
+LIVE_NEW_SECONDS = 120  # a review younger than this is marked as new
+
+
+def seconds_since(created_at: str | None, now: datetime | None = None) -> float | None:
+    if not created_at:
+        return None
+    try:
+        dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    now = now or datetime.now(timezone.utc)
+    return max(0.0, (now - dt).total_seconds())
+
+
+def time_ago(created_at: str | None, now: datetime | None = None) -> str:
+    seconds = seconds_since(created_at, now)
+    if seconds is None:
+        return ""
+    if seconds < 60:
+        n = int(seconds)
+        return "hace un momento" if n < 5 else f"hace {n} segundos"
+    if seconds < 3600:
+        n = int(seconds // 60)
+        return "hace 1 minuto" if n == 1 else f"hace {n} minutos"
+    if seconds < 86400:
+        n = int(seconds // 3600)
+        return "hace 1 hora" if n == 1 else f"hace {n} horas"
+    n = int(seconds // 86400)
+    return "hace 1 día" if n == 1 else f"hace {n} días"
+
+
+def live_card(review: dict, sector_names: dict, now: datetime | None = None) -> dict:
+    """Texts of one card of the live feed. Only non-personal fields are used."""
+    sector = sector_names.get(review["sector_id"], f"Sector {review['sector_id']}")
+    seconds = seconds_since(review.get("created_at"), now)
+    is_new = seconds is not None and seconds < LIVE_NEW_SECONDS
+    red_points = [v.get("name", v["point_id"]) for v in (review.get("verdicts") or [])
+                  if v.get("light") == "red"]
+    body = LIVE_OVERALL.get(review.get("overall"), review.get("overall", ""))
+    if red_points:
+        body += ": " + ", ".join(red_points)
+    kind = "Revisión de ejemplo" if review.get("is_example") else "Revisión en obra"
+    if review.get("user_corrections"):
+        kind += " · la persona corrigió algún punto"
+    return {
+        "title": f"{'🔔 NUEVA · ' if is_new else ''}**{sector}** · {time_ago(review.get('created_at'), now)}",
+        "body": body,
+        "meta": kind,
+        "is_new": is_new,
+    }

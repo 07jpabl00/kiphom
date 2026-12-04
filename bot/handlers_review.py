@@ -473,6 +473,11 @@ def _user_corrections(context: ContextTypes.DEFAULT_TYPE) -> dict:
     }
 
 
+def _short_source(source: str) -> str:
+    """"Norma E.070 ..., Art. 27.3 a.3: long explanation" -> the part before ":"."""
+    return source.split(":", 1)[0].strip() or source
+
+
 def _point_text(context: ContextTypes.DEFAULT_TYPE, point_id: str, choosing: bool = False) -> str:
     verdict = next(v for v in context.user_data["result"].verdicts if v.point_id == point_id)
     origin = messages.ORIGIN_LABELS.get(verdict.origin, verdict.origin)
@@ -480,9 +485,16 @@ def _point_text(context: ContextTypes.DEFAULT_TYPE, point_id: str, choosing: boo
         before = context.user_data["baseline_lights"][point_id]
         origin += messages.POINT_CORRECTED_FROM.format(emoji=messages.LIGHT_EMOJI[before])
     text = messages.POINT_RESULT.format(
-        emoji=messages.LIGHT_EMOJI[verdict.light], name=verdict.name,
-        detail=verdict.detail, source=verdict.source, origin=origin,
+        emoji=messages.LIGHT_EMOJI[verdict.light], word=messages.LIGHT_WORDS[verdict.light],
+        name=verdict.name, detail=verdict.detail,
     )
+    # Plain-language fix from the checklist, only where something must be fixed.
+    checklist = context.user_data.get("checklist")
+    point = checklist.get_point(point_id) if checklist is not None else None
+    if verdict.light in ("red", "yellow") and point is not None and point.how_to_fix:
+        text += messages.POINT_HOW_TO_FIX.format(fix=point.how_to_fix)
+    # Traceability kept, but short: the norm and article, not the whole quote.
+    text += messages.POINT_SOURCE.format(source=_short_source(verdict.source), origin=origin)
     if choosing:
         text += messages.POINT_CHOOSE
     elif point_id in context.user_data["reviewed"]:
@@ -500,7 +512,7 @@ def _overall_text_and_keyboard(context: ContextTypes.DEFAULT_TYPE):
         pending_text = (
             messages.PENDING_ONE_POINT if pending == 1 else messages.PENDING_POINTS.format(n=pending)
         )
-        return text + pending_text, None
+        return text + pending_text, keyboards.confirm_all_keyboard()
     return text + messages.ALL_REVIEWED, keyboards.finish_keyboard()
 
 
@@ -590,6 +602,31 @@ async def point_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
     await query.edit_message_text(
         _point_text(context, point_id), reply_markup=keyboards.point_keyboard(point_id, "done")
     )
+    await _refresh_overall(update, context)
+    return RESULT
+
+
+async def confirm_all(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Confirm every point still pending, as if «Confirmo» were pressed on each."""
+    query = update.callback_query
+    if context.user_data.get("result") is None or not context.user_data.get("point_msgs"):
+        await query.answer(messages.STALE_BUTTON)
+        return RESULT
+    await query.answer()
+
+    reviewed = context.user_data["reviewed"]
+    pending = [pid for pid in context.user_data["point_msgs"] if pid not in reviewed]
+    for point_id in pending:
+        reviewed.add(point_id)
+        try:
+            await context.bot.edit_message_text(
+                _point_text(context, point_id), chat_id=update.effective_chat.id,
+                message_id=context.user_data["point_msgs"][point_id],
+                reply_markup=keyboards.point_keyboard(point_id, "done"),
+            )
+        except BadRequest:
+            pass
+    logger.info("result: %s points confirmed at once", len(pending))
     await _refresh_overall(update, context)
     return RESULT
 
@@ -827,6 +864,7 @@ def build_review_conversation() -> ConversationHandler:
             ],
             RESULT: [
                 CallbackQueryHandler(point_action, pattern=keyboards.POINT_PATTERN),
+                CallbackQueryHandler(confirm_all, pattern=keyboards.CONFIRM_ALL_PATTERN),
                 CallbackQueryHandler(finish_review, pattern=keyboards.FINISH_PATTERN),
                 MessageHandler(not_command, use_buttons),
             ],

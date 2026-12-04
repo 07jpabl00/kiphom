@@ -11,17 +11,36 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import folium  # noqa: E402
+from folium.plugins import Fullscreen  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 from streamlit_folium import st_folium  # noqa: E402
 
 from db import database  # noqa: E402
 from panel import display  # noqa: E402
-from panel.aggregation import build_sector_summary, detect_alerts  # noqa: E402
+from panel.aggregation import build_sector_summary  # noqa: E402
 
-PANEL_ACTOR = "tecnico_panel"  # no login in the MVP: one generic actor, no names
+st.set_page_config(page_title="KIPHOM · Panel municipal", page_icon="🗺️", layout="wide")
 
-st.set_page_config(page_title="KIPHOM · Panel municipal", page_icon="🏗️", layout="wide")
+# Visual style only (colors also live in .streamlit/config.toml).
+st.markdown(
+    """
+    <style>
+    .kp-legend { font-size: 0.92rem; color: #3e4c59; margin-bottom: 0.4rem; }
+    iframe[title="streamlit_folium.st_folium"] {
+        border-radius: 12px; box-shadow: 0 4px 16px rgba(16, 24, 40, 0.14);
+    }
+    .stApp { background-color: #f4f6f9; color: #1f2933; }
+    button[kind="primary"], [data-testid="stBaseButton-primary"] {
+        background-color: #ef5b4f; border-color: #ef5b4f; color: #ffffff;
+    }
+    button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover {
+        background-color: #d94a3f; border-color: #d94a3f;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # --------------------------------------------------------------------------- data
@@ -41,35 +60,17 @@ def refresh() -> None:
 
 
 # --------------------------------------------------------------------------- header
-st.title("🏗️ KIPHOM · Panel municipal")
-st.caption(
+st.title("🗺️ KIPHOM · Panel municipal")
+st.write(
     "Muestra en qué sectores se están armando columnas con errores, según las revisiones "
     "anónimas del bot «Antes del Vaciado», para enfocar inspecciones y capacitaciones. "
     "Sin nombres, teléfonos ni ubicaciones de viviendas: solo el sector."
 )
 
-col_info, col_refresh, col_recalc = st.columns([3, 1, 1])
-with col_refresh:
-    if st.button("🔄 Actualizar datos"):
+col_info, col_buttons = st.columns([4, 1], vertical_alignment="center")
+with col_buttons:
+    if st.button("Actualizar datos", type="primary", width="stretch"):
         refresh()
-with col_recalc:
-    if st.button("🚨 Recalcular alertas", type="primary"):
-        st.cache_data.clear()
-        try:
-            with st.spinner("Buscando patrones por sector..."):
-                new_alerts = detect_alerts()
-            st.session_state["flash"] = (
-                f"Se crearon {len(new_alerts)} alertas nuevas. Revísalas en la pestaña Alertas."
-                if new_alerts else "No hay alertas nuevas."
-            )
-        except database.DatabaseError as exc:
-            st.session_state["flash_error"] = f"No se pudieron recalcular las alertas: {exc}"
-        st.rerun()
-
-if "flash" in st.session_state:
-    st.success(st.session_state.pop("flash"))
-if "flash_error" in st.session_state:
-    st.error(st.session_state.pop("flash_error"))
 
 try:
     sectors = load_sectors()
@@ -87,17 +88,16 @@ with col_info:
         f"**{total_red}** con algún punto en rojo"
     )
 
-tab_map, tab_alerts, tab_reviews = st.tabs(["🗺️ Mapa", "🚨 Alertas", "📋 Revisiones"])
+tab_map, tab_live, tab_reviews = st.tabs(["Mapa", "En vivo", "Revisiones"])
 
 # --------------------------------------------------------------------------- map
 with tab_map:
     st.markdown(
-        f"Cada círculo es un sector. **Tamaño:** cantidad de revisiones. **Color:** "
+        f"<div class='kp-legend'>Cada círculo es un sector. Tamaño: cantidad de revisiones. Color: "
         f"<span style='color:{display.COLOR_LOW}'>●</span> menos de 30 % en rojo · "
         f"<span style='color:{display.COLOR_MEDIUM}'>●</span> 30 a 59 % · "
         f"<span style='color:{display.COLOR_HIGH}'>●</span> 60 % o más · "
-        f"<span style='color:{display.COLOR_NO_DATA}'>●</span> sin revisiones. "
-        "Haz clic en un círculo para ver el resumen.",
+        "Haz clic en un círculo para ver el resumen.</div>",
         unsafe_allow_html=True,
     )
 
@@ -118,9 +118,17 @@ with tab_map:
             tooltip=s["name"],
             popup=folium.Popup(display.popup_html(s), max_width=280),
         ).add_to(fmap)
+    # Icon-only button on the map: expands to full screen and, once expanded,
+    # the same button shrinks it back (Esc also works).
+    Fullscreen(
+        position="topright",
+        title="Ampliar mapa",
+        title_cancel="Reducir mapa",
+        force_separate_button=True,
+    ).add_to(fmap)
     st_folium(fmap, height=480, use_container_width=True, returned_objects=[])
 
-    st.markdown("**Resumen por sector**")
+    st.subheader("Resumen por sector")
     st.dataframe(
         pd.DataFrame([
             {
@@ -138,71 +146,47 @@ with tab_map:
         hide_index=True,
     )
 
-# --------------------------------------------------------------------------- alerts
-def decide(alert_id: str, status: str) -> None:
-    """Validate or dismiss; update_alert_status() also writes decision_log."""
-    try:
-        database.update_alert_status(alert_id, status, actor=PANEL_ACTOR)
-        word = "validada" if status == "validated" else "descartada"
-        st.session_state["flash"] = f"Alerta {word}. La decisión quedó registrada."
-    except database.DatabaseError as exc:
-        st.session_state["flash_error"] = str(exc)
-    st.rerun()
+# --------------------------------------------------------------------------- live
+LIVE_REFRESH_SECONDS = 5  # cada cuántos segundos se busca si hay revisiones nuevas
+LIVE_MAX_CARDS = 10       # cuántas revisiones recientes se muestran
 
-
-with tab_alerts:
-    st.markdown(
-        "El sistema detecta un sector cuando **un mismo punto falla en la mitad o más de "
-        "sus revisiones (mínimo 5)**. Los números los calcula el código; la IA solo redacta "
-        "la frase. **Tú decides** si la alerta se valida o se descarta."
+with tab_live:
+    st.write(
+        "Aquí aparecen las revisiones apenas el bot las guarda, sin recargar la página. "
+        f"Se actualiza sola cada {LIVE_REFRESH_SECONDS} segundos."
     )
-    try:
-        all_alerts = database.get_alerts()
-    except database.DatabaseError as exc:
-        st.error(f"No se pudieron cargar las alertas: {exc}")
-        all_alerts = []
+    live_sector_names = {s["id"]: s["name"] for s in sectors}
 
-    sector_names = {s["id"]: s["name"] for s in sectors}
-    names = display.point_names(reviews)
-    pending = [a for a in all_alerts if a["status"] == "pending"]
-    decided = [a for a in all_alerts if a["status"] != "pending"]
+    @st.fragment(run_every=LIVE_REFRESH_SECONDS)
+    def live_feed() -> None:
+        try:
+            latest = database.get_reviews(include_examples=True)[:LIVE_MAX_CARDS]
+        except database.DatabaseError as exc:
+            st.warning(f"Sin conexión con la base de datos por ahora: {exc}")
+            return
 
-    if not pending:
-        st.info("No hay alertas pendientes. Usa «Recalcular alertas» para buscar nuevas.")
+        # Aviso emergente solo para las revisiones que llegaron mientras el panel está abierto.
+        ids = {r["id"] for r in latest}
+        seen = st.session_state.get("live_seen_ids")
+        if seen is not None:
+            for r in latest:
+                if r["id"] not in seen:
+                    sector = live_sector_names.get(r["sector_id"], "un sector")
+                    st.toast(f"🔔 Nueva revisión en {sector}")
+        st.session_state["live_seen_ids"] = (seen or set()) | ids
 
-    for a in pending:
-        with st.container(border=True):
-            sector = sector_names.get(a["sector_id"], f"Sector {a['sector_id']}")
-            point = names.get(a["point_id"], a["point_id"])
-            st.markdown(f"#### {sector} · {point}")
-            st.write(a["text"])
-            st.caption(
-                f"📊 {display.alert_evidence(a)} · Detectada el "
-                f"{display.format_date(a.get('created_at'))}"
-            )
-            b1, b2, _ = st.columns([1, 1, 4])
-            with b1:
-                if st.button("✅ Validar", key=f"validate-{a['id']}"):
-                    decide(a["id"], "validated")
-            with b2:
-                if st.button("✖️ Descartar", key=f"dismiss-{a['id']}"):
-                    decide(a["id"], "dismissed")
+        if not latest:
+            st.info("Todavía no hay revisiones. Haz una en el bot y aparecerá aquí.")
+            return
 
-    if decided:
-        with st.expander(f"Historial de alertas decididas ({len(decided)})"):
-            st.dataframe(
-                pd.DataFrame([
-                    {
-                        "Sector": sector_names.get(a["sector_id"], a["sector_id"]),
-                        "Punto": names.get(a["point_id"], a["point_id"]),
-                        "Estado": display.ALERT_STATUS_LABELS.get(a["status"], a["status"]),
-                        "Evidencia": f"{a['n_failed']} de {a['n_reviews']}",
-                        "Decidida el": display.format_date(a.get("decided_at")),
-                    }
-                    for a in decided
-                ]),
-                hide_index=True,
-            )
+        for r in latest:
+            card = display.live_card(r, live_sector_names)
+            with st.container(border=True):
+                st.markdown(card["title"])
+                st.write(card["body"])
+                st.caption(card["meta"])
+
+    live_feed()
 
 # --------------------------------------------------------------------------- reviews
 with tab_reviews:

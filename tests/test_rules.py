@@ -116,7 +116,7 @@ def test_user_correction_overrides(checklist):
     r = evaluate(vision("fails"), med(8), checklist, corrections={"hooks": "green"})
     v = light_of(r, "hooks")
     assert (v.light, v.origin) == ("green", "user")
-    assert "cumple" in v.detail
+    assert "está bien" in v.detail
     assert r.overall == "green"
 
 

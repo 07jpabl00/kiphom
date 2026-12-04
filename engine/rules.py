@@ -18,14 +18,18 @@ from core.models import (
 
 VALID_LIGHTS = {"green", "yellow", "red", "gray"}
 
-USER_LABEL_ES = {"green": "cumple", "red": "no cumple", "yellow": "revisar",
-                 "gray": "no se puede determinar"}
+USER_LABEL_ES = {"green": "está bien", "red": "hay que corregir", "yellow": "revísalo",
+                 "gray": "no se pudo ver"}
 
 RECOMMENDATIONS = {
-    "red": "No vacíes todavía. Corrige los puntos en rojo y consulta a un ingeniero.",
-    "yellow": "Revisa los puntos marcados antes de vaciar.",
+    "red": (
+        "Todavía no eches el concreto. Primero arregla los puntos en rojo: debajo de cada "
+        "uno te digo cómo. Si puedes, pide a un ingeniero o a un maestro con experiencia "
+        "que lo vea."
+    ),
+    "yellow": "Antes de echar el concreto, mira bien los puntos en amarillo o en blanco.",
     "green": (
-        "Los puntos revisados cumplen. La decisión de vaciar es tuya; "
+        "Todo lo que revisamos está bien. La decisión de echar el concreto es tuya: "
         "esta revisión no reemplaza a un profesional."
     ),
 }
@@ -43,22 +47,23 @@ def _evaluate_visual(point: ChecklistPoint, vision: VisionResult,
     if not vision.photo_ok:
         reason = f" ({vision.reason})" if vision.reason else ""
         return _verdict(point, "gray", "ai",
-                        f"No se pudo evaluar con las fotos{reason}.")
+                        f"No pude ver este punto en tus fotos{reason}.")
 
     finding = findings.get(point.id)
     if finding is None:
-        return _verdict(point, "gray", "rule", "No se recibió dato de la IA para este punto.")
+        return _verdict(point, "gray", "rule", "No tengo información de este punto.")
 
-    obs = f" La IA vio: {finding.observation}" if finding.observation else ""
+    obs = f" En la foto se ve: {finding.observation}" if finding.observation else ""
 
     if finding.status == "undeterminable":
-        return _verdict(point, "gray", "ai", f"No se puede determinar; toma otra foto.{obs}")
+        return _verdict(point, "gray", "ai", f"No se ve bien en la foto. Si puedes, toma otra más de cerca.{obs}")
     if finding.confidence < confidence_min:
         return _verdict(point, "yellow", "ai",
-                        f"Revisar: la IA no está segura (confianza {finding.confidence:.0%}).{obs}")
+                        f"No estoy seguro con la foto (seguridad {finding.confidence:.0%}); "
+                        f"míralo tú con la referencia.{obs}")
     if finding.status == "complies":
-        return _verdict(point, "green", "ai", f"Cumple.{obs}")
-    return _verdict(point, "red", "ai", f"No cumple.{obs}")
+        return _verdict(point, "green", "ai", f"Se ve bien.{obs}")
+    return _verdict(point, "red", "ai", f"Se ve un problema.{obs}")
 
 
 def _evaluate_measurement(point: ChecklistPoint,
@@ -66,20 +71,19 @@ def _evaluate_measurement(point: ChecklistPoint,
     th = point.threshold
     if th is None or th.is_pending:
         return _verdict(point, "gray", "rule",
-                        "Todavía no hay un límite confirmado de la norma para este punto.")
+                        "Todavía no tenemos la medida permitida confirmada para este punto.")
 
     m = measurements.get(point.id)
     if m is None:
-        return _verdict(point, "gray", "rule", "No se recibió la medida de este punto.")
+        return _verdict(point, "gray", "rule", "No tengo la medida de este punto.")
     if m.unit.strip().lower() != th.unit.strip().lower():
         return _verdict(point, "gray", "rule",
                         f"La medida vino en {m.unit} y el límite está en {th.unit}; vuelve a medir.")
 
     ok = m.value <= th.value if th.operator == "<=" else m.value >= th.value
-    limit = "máximo" if th.operator == "<=" else "mínimo"
-    detail = f"Mediste {m.value:g} {th.unit}; el {limit} es {th.value:g} {th.unit}."
-    return _verdict(point, "green" if ok else "red", "rule",
-                    ("Cumple. " if ok else "No cumple. ") + detail)
+    limit = "como máximo" if th.operator == "<=" else "como mínimo"
+    detail = f"Mediste {m.value:g} {th.unit} y debe ser {limit} {th.value:g} {th.unit}."
+    return _verdict(point, "green" if ok else "red", "rule", detail)
 
 
 def _overall(verdicts: list[PointVerdict]) -> str:
@@ -118,7 +122,7 @@ def evaluate(vision: VisionResult, measurements: list[Measurement], checklist: C
         if point.id in corrections:
             new = corrections[point.id]
             # The previous light is kept in ReviewRecord.user_corrections (traceability).
-            v = _verdict(point, new, "user", f"Marcado por ti como «{USER_LABEL_ES[new]}».")
+            v = _verdict(point, new, "user", f"Lo marcaste tú como «{USER_LABEL_ES[new]}».")
         verdicts.append(v)
 
     overall = _overall(verdicts)

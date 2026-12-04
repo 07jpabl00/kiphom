@@ -41,11 +41,29 @@ def test_reviews_table_has_no_personal_fields():
     assert "secret-should-not-appear" not in str(rows)
 
 
-def test_alert_evidence_uses_stored_numbers():
-    text = display.alert_evidence({"n_reviews": 10, "n_failed": 7})
-    assert "7 de 10 (70%)" in text
+def test_time_ago_in_plain_spanish():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)
+    assert display.time_ago("2026-12-05T14:59:58+00:00", now) == "hace un momento"
+    assert display.time_ago("2026-12-05T14:59:30+00:00", now) == "hace 30 segundos"
+    assert display.time_ago("2026-12-05T14:55:00+00:00", now) == "hace 5 minutos"
+    assert display.time_ago("2026-12-05T12:00:00+00:00", now) == "hace 3 horas"
+    assert display.time_ago("2026-12-03T15:00:00+00:00", now) == "hace 2 días"
 
 
-def test_point_names_from_verdicts():
-    reviews = [{"verdicts": [{"point_id": "a", "name": "Ganchos", "light": "red"}]}]
-    assert display.point_names(reviews) == {"a": "Ganchos"}
+def test_live_card_marks_new_reviews_and_lists_red_points():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)
+    review = {
+        "sector_id": 4, "overall": "red", "is_example": False, "user_corrections": {},
+        "created_at": "2026-12-05T14:59:55+00:00", "user_hash": "no-debe-salir",
+        "verdicts": [{"point_id": "a", "name": "Distancia entre estribos", "light": "red"},
+                     {"point_id": "b", "name": "Dados", "light": "green"}],
+    }
+    card = display.live_card(review, {4: "Sector 4 - Ladera"}, now)
+    assert card["is_new"] and card["title"].startswith("🔔 NUEVA")
+    assert card["body"] == "🔴 Hay puntos por corregir: Distancia entre estribos"
+    assert "no-debe-salir" not in str(card)
+    old = display.live_card({**review, "created_at": "2026-12-05T10:00:00+00:00"},
+                            {4: "Sector 4 - Ladera"}, now)
+    assert not old["is_new"] and "hace 5 horas" in old["title"]

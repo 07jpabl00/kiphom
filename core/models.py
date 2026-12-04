@@ -57,6 +57,10 @@ class ChecklistPoint(_Frozen):
     threshold: Threshold | None = None
     source: str = Field(min_length=1)
     reference_tip: str = Field(min_length=1)
+    how_to_fix: str | None = Field(
+        default=None,
+        description="Cómo corregirlo, en lenguaje simple. El bot lo muestra si el punto sale rojo o amarillo.",
+    )
 
     @model_validator(mode="after")
     def _check_kind_fields(self) -> "ChecklistPoint":

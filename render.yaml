@@ -1,0 +1,27 @@
+# Configuración de despliegue de KIPHOM en Render (plan gratuito)
+# Dueño: Juan D. No pongas claves reales aquí; las variables con sync: false
+# se escriben directamente en el panel web de Render.
+
+services:
+  - type: web
+    name: kiphom-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: USER_HASH_SALT
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: LOG_LEVEL
+        value: INFO

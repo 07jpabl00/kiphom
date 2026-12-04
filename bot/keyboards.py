@@ -33,6 +33,8 @@ SKIP_PATTERN = r"^skip:[a-z0-9_]+$"
 POINT_PATTERN = r"^pt:[a-z0-9_]+:(ok|fix|back|green|red)$"
 CB_FINISH = "review:finish"
 FINISH_PATTERN = r"^review:finish$"
+CB_CONFIRM_ALL = "review:confirm_all"
+CONFIRM_ALL_PATTERN = r"^review:confirm_all$"
 CB_SAVE_RETRY = "save:retry"
 SAVE_RETRY_PATTERN = r"^save:retry$"
 
@@ -89,8 +91,8 @@ def manual_visual_keyboard(point_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("✅ Cumple", callback_data=f"manual:{point_id}:green"),
-                InlineKeyboardButton("❌ No cumple", callback_data=f"manual:{point_id}:red"),
+                InlineKeyboardButton("✅ Está bien", callback_data=f"manual:{point_id}:green"),
+                InlineKeyboardButton("❌ Hay que corregir", callback_data=f"manual:{point_id}:red"),
             ],
             [InlineKeyboardButton("🤷 No sé", callback_data=f"manual:{point_id}:unknown")],
         ]
@@ -108,21 +110,27 @@ def point_keyboard(point_id: str, mode: str) -> InlineKeyboardMarkup:
     if mode == "choose":
         rows = [
             [
-                InlineKeyboardButton("✅ Cumple", callback_data=f"pt:{point_id}:green"),
-                InlineKeyboardButton("❌ No cumple", callback_data=f"pt:{point_id}:red"),
+                InlineKeyboardButton("✅ Está bien", callback_data=f"pt:{point_id}:green"),
+                InlineKeyboardButton("❌ Hay que corregir", callback_data=f"pt:{point_id}:red"),
             ],
             [InlineKeyboardButton("↩️ Volver", callback_data=f"pt:{point_id}:back")],
         ]
     elif mode == "done":
-        rows = [[InlineKeyboardButton("✏️ Corregir", callback_data=f"pt:{point_id}:fix")]]
+        rows = [[InlineKeyboardButton("✏️ Cambiar", callback_data=f"pt:{point_id}:fix")]]
     else:
         rows = [
             [
-                InlineKeyboardButton("✅ Confirmo", callback_data=f"pt:{point_id}:ok"),
-                InlineKeyboardButton("✏️ Corregir", callback_data=f"pt:{point_id}:fix"),
+                InlineKeyboardButton("👍 De acuerdo", callback_data=f"pt:{point_id}:ok"),
+                InlineKeyboardButton("✏️ No es así", callback_data=f"pt:{point_id}:fix"),
             ]
         ]
     return InlineKeyboardMarkup(rows)
+
+
+def confirm_all_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("👍 Estoy de acuerdo con todos", callback_data=CB_CONFIRM_ALL)]]
+    )
 
 
 def finish_keyboard() -> InlineKeyboardMarkup:

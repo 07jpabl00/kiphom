@@ -11,6 +11,8 @@
 #  - Umbral sin dato confirmado: value: null  -> ese punto sale en GRIS y se avisa al cargar.
 #  - Fuente sin dato confirmado: empieza con "TODO" -> se avisa al cargar.
 #  - Cambiar un value aquí cambia el resultado sin tocar código.
+#  - how_to_fix: cómo corregirlo, en palabras simples (se muestra si sale rojo o amarillo).
+#    PENDIENTE: validación por un ingeniero civil.
 
 element: column
 version: column-v1
@@ -19,54 +21,61 @@ confidence_min: 0.7
 points:
   # ---------------- Puntos VISUALES (los evalúa Gemini) ----------------
   - id: stirrup_hooks
-    name: Ganchos de estribos a 135°
+    name: Ganchos de los estribos (anillos) doblados hacia adentro
     kind: visual
     visual_criterion: "Los estribos cierran con ganchos doblados a 135° que se meten hacia el interior de la columna, no con ganchos a 90° ni con extremos sueltos"
     source: "Norma E.070 Albañilería (2006), Art. 11.4 y 27.3 a.3: estribos cerrados con gancho a 135°"
     reference_tip: "Los extremos del estribo se doblan hacia adentro, abrazando una barra, no quedan en ángulo recto"
+    how_to_fix: "Dobla los dos extremos de cada estribo hacia adentro, hasta que abracen una barra vertical, como un gancho cerrado. Si el estribo no alcanza para doblarlo, cámbialo por uno nuevo."
 
   - id: stirrups_tied
-    name: Estribos amarrados a las barras
+    name: Estribos (anillos) amarrados con alambre
     kind: visual
     visual_criterion: "Cada estribo está amarrado con alambre a las barras longitudinales y no está suelto ni desplazado"
     source: "Norma E.060 Concreto Armado (2009), Art. 7.5.1: el refuerzo debe estar adecuadamente asegurado antes de vaciar"
     reference_tip: "Se ven amarres de alambre en los cruces del estribo con las barras verticales"
+    how_to_fix: "Amarra con alambre negro cada cruce del estribo con las barras verticales. Empuja el estribo con la mano: no debe moverse."
 
   - id: bar_alignment
-    name: Barras verticales rectas y alineadas
+    name: Fierros verticales rectos y parejos
     kind: visual
     visual_criterion: "Las barras longitudinales están verticales, rectas y paralelas entre sí, y los estribos están horizontales y perpendiculares a ellas"
     source: "Norma E.060 Concreto Armado (2009), Art. 7.5.1 y 7.5.2: refuerzo colocado con precisión, dentro de tolerancias"
     reference_tip: "La canastilla se ve recta, sin barras dobladas ni estribos inclinados"
+    how_to_fix: "Endereza las barras dobladas y deja los estribos horizontales. Con una plomada o un nivel, revisa que la columna quede vertical antes de cerrar el encofrado."
 
   - id: cover_spacers
-    name: Separadores (dados) para el recubrimiento
+    name: Dados que separan el fierro de la madera
     kind: visual
     visual_criterion: "Hay separadores (dados de concreto o separadores plásticos) entre el acero y el encofrado o el suelo, de modo que el acero no toca el encofrado"
     source: "Norma E.070 Albañilería (2006), Art. 11.10: recubrimiento mínimo medido al estribo"
     reference_tip: "Se ven dados de concreto amarrados al acero; las barras no tocan la madera del encofrado"
+    how_to_fix: "Amarra dados de concreto (o separadores de plástico) de 2 a 3 cm al acero, en todas las caras, para que ninguna barra ni estribo toque la madera."
 
   # ---------------- Puntos de MEDICIÓN (los mide el usuario) ----------------
   - id: stirrup_spacing_end
-    name: Separación de estribos cerca de los extremos
+    name: Distancia entre estribos cerca de los extremos
     kind: measurement
-    question: "Mide con la wincha la distancia entre dos estribos seguidos en los primeros 45 cm desde el extremo (arriba o abajo) de la columna. Escribe solo el número en cm."
+    question: "Mide con la wincha la distancia entre dos estribos (anillos) seguidos en los primeros 45 cm desde el extremo (arriba o abajo) de la columna. Escribe solo el número en cm."
     threshold: {operator: "<=", value: 10, unit: cm}
     source: "Norma E.070 Albañilería (2006), Art. 27.3 a.3: en los extremos (45 cm o 1,5 d) la separación no excede s4 = 10 cm; mínimo 1 @ 5, 4 @ 10, r @ 25 cm (ver también 27.4 e)"
     reference_tip: "Cerca de los extremos van 1 estribo a 5 cm y luego 4 a 10 cm"
+    how_to_fix: "Agrega estribos arriba y abajo de la columna: el primero a 5 cm del extremo y luego 4 más, uno cada 10 cm."
 
   - id: stirrup_spacing_center
-    name: Separación de estribos en el centro
+    name: Distancia entre estribos en el centro
     kind: measurement
-    question: "Mide la distancia entre dos estribos seguidos en la parte central de la columna. Escribe solo el número en cm."
+    question: "Mide con la wincha la distancia entre dos estribos (anillos) seguidos en la parte central de la columna. Escribe solo el número en cm."
     threshold: {operator: "<=", value: 25, unit: cm}
     source: "Norma E.070 Albañilería (2006), Art. 27.3 a.3 y 27.4 e: confinamiento mínimo 1 @ 5, 4 @ 10, resto @ 25 cm"
     reference_tip: "En el centro pueden estar más separados que en los extremos, pero con un máximo"
+    how_to_fix: "Agrega estribos en la parte central hasta que entre uno y otro no haya más de 25 cm."
 
   - id: concrete_cover
-    name: Recubrimiento del acero
+    name: Espacio entre el fierro y la madera (recubrimiento)
     kind: measurement
-    question: "Mide la distancia entre el estribo y la cara interior del encofrado. Escribe solo el número en cm."
+    question: "Mide con la wincha la distancia entre el estribo (anillo) y la madera del encofrado. Escribe solo el número en cm."
     threshold: {operator: ">=", value: 2, unit: cm}
     source: "Norma E.070 Albañilería (2006), Art. 11.10: recubrimiento mínimo 2 cm en muros tarrajeados y 3 cm en caravista"
     reference_tip: "El acero debe quedar separado del encofrado para que el concreto lo cubra (3 cm si el muro quedará sin tarrajear)"
+    how_to_fix: "Centra el acero y coloca dados para que quede al menos 2 cm entre el estribo y la madera (3 cm si el muro quedará sin tarrajear)."

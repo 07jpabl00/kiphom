@@ -1,27 +1,28 @@
 """All user-facing texts (Spanish). Plain text, no parse_mode."""
 
 WELCOME = (
-    "👷 ¡Hola! Soy KIPHOM, el asistente «Antes del Vaciado».\n\n"
-    "Te ayudo a revisar el armado de acero de una columna ANTES de vaciar el concreto, "
-    "que es el único momento en que los errores se corrigen fácil y barato.\n\n"
-    "Qué hago:\n"
-    "• Reviso tus fotos con un checklist de 6 a 8 puntos.\n"
-    "• Te pido algunas medidas con la wincha.\n"
-    "• Te doy un semáforo por punto, con la norma de donde sale cada criterio.\n\n"
-    "Qué NO hago:\n"
-    "• No certifico la obra ni reemplazo a un ingeniero.\n"
-    "• La decisión de vaciar siempre es tuya."
+    " ¡Hola! Soy KIPHOM.\n\n"
+    "Reviso los elementos de tu contrucción , cuando todavía es fácil "
+    "y barato corregir. Me mandas fotos, y a partir del elemento a evaluar "
+    "se pueden pedir ciertas medidas, según lo que me mandes puedo decirte "
+    "si está bien, qué falta y cómo arreglarlo. Toma unos 5 minutos.\n\n"
+    "Ten en cuenta que yo no reemplazo a un ingeniero, simplemente sirvo de guía."
+    "La ayuda de un profesional siempre será al final tu mejor herramienta."
 )
 
 CONSENT_REQUEST = (
-    "🔒 Antes de empezar:\n\n"
-    "Tus revisiones se guardan de forma anónima: sin tu nombre, sin tu teléfono y sin "
-    "la ubicación exacta, solo el sector. Sirven para que la municipalidad sepa dónde "
-    "enfocar capacitaciones e inspecciones.\n\n"
+    "Antes de empezar:\n\n"
+    "Tu revisión es anónima: no guardamos tu nombre, tu teléfono ni tu dirección, "
+    "solo el sector de la obra.\n\n"
+    "Con los resultados de muchas obras sabemos en qué zonas hay más problemas, para "
+    "llevar capacitaciones y asesoría a donde más se necesitan.\n\n"
     "¿Aceptas?"
 )
 
-CONSENT_ACCEPTED = "✅ Gracias. Empecemos la revisión."
+CONSENT_ACCEPTED = (
+    "✅ Gracias. Empecemos la revisión.\n"
+    "Si en algún momento tienes dudas, escribe /ayuda."
+)
 
 CONSENT_DECLINED = (
     "Entendido. Sin tu consentimiento no puedo hacer la revisión.\n\n"
@@ -32,17 +33,23 @@ CONSENT_REQUIRED = "Primero necesito tu consentimiento. Escribe /start para empe
 
 HELP = (
     "📖 Cómo usar KIPHOM\n\n"
+    "🔤 Palabras que uso:\n"
+    "• Estribos: los anillos de fierro que abrazan a los fierros verticales.\n"
+    "• Encofrado: la madera que da forma a la columna.\n"
+    "• Dados: cubitos de concreto que separan el fierro de la madera.\n"
+    "• Recubrimiento: el espacio que debe quedar entre el fierro y la madera.\n"
+    "• Vaciar: echar el concreto.\n\n"
     "📸 Cómo tomar las fotos:\n"
     "1. Un acercamiento a los estribos, con buena luz y sin movimiento.\n"
     "2. Una toma completa de la columna con la wincha visible a un lado.\n"
     "Puedes enviar de 1 a 3 fotos.\n\n"
     "🚦 Qué significa cada color:\n"
-    "🟢 Verde: cumple.\n"
-    "🟡 Amarillo: revisar (la IA no está segura).\n"
-    "🔴 Rojo: no cumple. No vacíes todavía.\n"
-    "⚪ Gris: no se puede determinar; toma otra foto.\n\n"
-    "Cada punto muestra de dónde sale el criterio y si lo evaluó la IA, tú o una regla. "
-    "Puedes corregir cualquier punto.\n\n"
+    "🟢 Está bien.\n"
+    "🟡 Revísalo tú: con la foto no estoy seguro.\n"
+    "🔴 Hay que corregir antes de echar el concreto. Te digo cómo.\n"
+    "⚪ No pude verlo: manda otra foto o mídelo.\n\n"
+    "En cada punto te digo qué norma lo pide y cómo lo revisé (con tu foto o con tu "
+    "medida). Si ves que me equivoqué, puedes cambiarlo.\n\n"
     "Comandos:\n"
     "/start — empezar\n"
     "/nueva — nueva revisión\n"
@@ -71,7 +78,9 @@ ASK_PHOTOS = (
     "📸 Ahora envíame de 1 a 3 fotos de la columna:\n\n"
     "1. Un acercamiento a los estribos (con buena luz, sin movimiento).\n"
     "2. Una toma completa de la columna con la wincha visible a un lado.\n\n"
-    "Puedes enviarlas como foto o como archivo (el archivo conserva mejor la calidad)."
+    "Envíalas como foto normal. Si tienes buena señal, también puedes mandarlas como "
+    "archivo, que conserva mejor la calidad.\n\n"
+    "¿Dudas? Escribe /ayuda."
 )
 
 ASK_PHOTOS_AGAIN = (
@@ -127,12 +136,12 @@ ASK_MANUAL_VISUAL = (
     "👀 Punto {index} de {total}: {name}\n\n"
     "Qué revisar: {criterion}\n"
     "💡 Cómo debería verse: {tip}\n\n"
-    "Mira la columna y responde: ¿cumple?"
+    "Mira la columna y responde: ¿está bien?"
 )
 
 MANUAL_ANSWER_LABELS = {
-    "green": "Cumple",
-    "red": "No cumple",
+    "green": "Está bien",
+    "red": "Hay que corregir",
     "unknown": "No sé",
 }
 
@@ -168,36 +177,48 @@ ONLY_NUMBERS_HERE = "Estoy esperando una medida. Escribe el número o pulsa «No
 LIGHT_EMOJI = {"green": "🟢", "yellow": "🟡", "red": "🔴", "gray": "⚪"}
 
 OVERALL_LABELS = {
-    "green": "🟢 CUMPLE",
-    "yellow": "🟡 REVISAR",
-    "red": "🔴 NO CUMPLE",
+    "green": "🟢 TODO BIEN",
+    "yellow": "🟡 HAY PUNTOS POR REVISAR",
+    "red": "🔴 HAY PUNTOS POR CORREGIR",
 }
 
 ORIGIN_LABELS = {
-    "ai": "IA (análisis de la foto)",
-    "user": "Tú",
-    "rule": "Regla (tu medida comparada con el criterio)",
+    "ai": "con tu foto (la revisó la inteligencia artificial)",
+    "user": "lo decidiste tú",
+    "rule": "con tu medida",
 }
 
 RESULT_INTRO = (
-    "🚦 Resultado por punto. Revisa cada uno: pulsa «Confirmo» si estás de acuerdo "
-    "o «Corregir» si no."
+    "🚦 Esto encontré, punto por punto. En cada uno pulsa «De acuerdo» o, si ves que "
+    "me equivoqué, «No es así». Si estás de acuerdo con todos, usa el botón del final.\n\n"
+    "¿No entiendes un color o una palabra? Escribe /ayuda."
 )
 
+LIGHT_WORDS = {
+    "green": "Está bien",
+    "yellow": "Revísalo tú",
+    "red": "Hay que corregir",
+    "gray": "No pude verlo",
+}
+
 POINT_RESULT = (
-    "{emoji} {name}\n"
-    "{detail}\n"
-    "📚 Fuente: {source}\n"
-    "🔎 Origen: {origin}"
+    "{emoji} {word}\n"
+    "{name}\n\n"
+    "{detail}"
 )
+POINT_SOURCE = "\n\n📚 Lo pide: {source}"
+POINT_HOW_TO_FIX = "\n\n🛠️ Qué hacer: {fix}"
 
 POINT_CORRECTED_FROM = " (antes: {emoji})"
 POINT_CONFIRMED = "\n✅ Revisado por ti"
-POINT_CHOOSE = "\n✏️ ¿Cómo está este punto en realidad?"
+POINT_CHOOSE = "\n✏️ ¿Cómo está en realidad este punto?"
 
-OVERALL_RESULT = "Resultado global: {label}\n\n{recommendation}"
-PENDING_POINTS = "\n\n👉 Te faltan {n} puntos por confirmar o corregir."
-PENDING_ONE_POINT = "\n\n👉 Te falta 1 punto por confirmar o corregir."
+OVERALL_RESULT = "Resultado final: {label}\n\n{recommendation}"
+ALL_CONFIRMED = "Listo: confirmaste todos los puntos que faltaban."
+PENDING_POINTS = (
+    "\n\n👉 Te faltan {n} puntos: en cada uno pulsa «De acuerdo» o «No es así»."
+)
+PENDING_ONE_POINT = "\n\n👉 Te falta 1 punto: pulsa «De acuerdo» o «No es así»."
 ALL_REVIEWED = "\n\n✅ Ya revisaste todos los puntos. Pulsa «Terminar revisión»."
 NOT_FINISHED_YET = "Primero confirma o corrige todos los puntos."
 
